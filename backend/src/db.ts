@@ -1,0 +1,17 @@
+import os from 'os';
+import mongoose from 'mongoose';
+import { UserModel } from './models/userModel';
+
+// Workaround for a MongoDB Node driver bug (7.6+) that breaks the connection handshake under Jest
+// ("Missing required sub-document 'driver'"). Harmless to keep in production.
+const connectOptions = { runtimeAdapters: { os } } as unknown as mongoose.ConnectOptions;
+
+export async function connectDb(uri: string): Promise<void> {
+  await mongoose.connect(uri, connectOptions);
+  // Make sure indexes (e.g. unique email) exist before serving requests.
+  await UserModel.init();
+}
+
+export async function disconnectDb(): Promise<void> {
+  await mongoose.disconnect();
+}
