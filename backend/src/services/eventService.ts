@@ -1,0 +1,73 @@
+import { AppError } from '../errors';
+import { EventRepository } from '../repositories/eventRepository';
+import { TicketEvent } from '../types';
+import { isDuplicateKeyError } from '../utils/mongoErrors';
+import { validateEventUpdate, validateNewEvent } from '../validators/eventValidator';
+
+const duplicateCode = (eventCode: string) => new AppError(409, `Event code ${eventCode} already exists`);
+const eventNotFound = () => new AppError(404, 'Event not found');
+
+/** Business rules for managing events (admin operations). */
+export class EventService {
+  /** `now` is injectable so time-dependent rules can be tested without waiting. */
+  constructor(
+    private readonly events: EventRepository,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  async createEvent(input: unknown): Promise<TicketEvent> {
+    const data = validateNewEvent(input);
+    this.assertInFuture(data.date);
+
+    if (await this.events.findByCode(data.eventCode)) throw duplicateCode(data.eventCode);
+
+    try {
+      return await this.events.create(data);
+    } catch (err) {
+      // Two simultaneous requests can both pass the check above; the unique index stops the loser.
+      if (isDuplicateKeyError(err)) throw duplicateCode(data.eventCode);
+      throw err;
+    }
+  }
+
+  async updateEvent(id: string, input: unknown): Promise<TicketEvent> {
+    const patch = validateEventUpdate(input);
+
+    const existing = await this.events.findById(id);
+    if (!existing) throw eventNotFound();
+
+    // Only a real date change must be in the future, so an event that already started
+    // can still have its name, venue, etc. corrected.
+    if (patch.date && patch.date.getTime() !== existing.date.getTime()) {
+      this.assertInFuture(patch.date);
+    }
+
+    // An event may keep its own code; only a clash with a different event is an error.
+    if (patch.eventCode && patch.eventCode !== existing.eventCode) {
+      const clash = await this.events.findByCode(patch.eventCode);
+      if (clash && clash.id !== existing.id) throw duplicateCode(patch.eventCode);
+    }
+
+    let updated: TicketEvent | undefined;
+    try {
+      updated = await this.events.update(id, patch);
+    } catch (err) {
+      if (isDuplicateKeyError(err) && patch.eventCode) throw duplicateCode(patch.eventCode);
+      throw err;
+    }
+
+    if (!updated) throw eventNotFound(); // deleted by someone else in the meantime
+    return updated;
+  }
+
+  async deleteEvent(id: string): Promise<void> {
+    const deleted = await this.events.delete(id);
+    if (!deleted) throw eventNotFound();
+  }
+
+  private assertInFuture(date: Date): void {
+    if (date.getTime() <= this.now().getTime()) {
+      throw new AppError(400, 'date must be in the future');
+    }
+  }
+}

@@ -21,3 +21,24 @@ export interface TokenPayload {
   userId: string;
   role: Role;
 }
+
+export interface TicketEvent {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  date: Date;
+  price: number;
+  seatsAvailable: number;
+  createdAt: Date;
+}
+
+/** Everything needed to create an event. */
+export type NewEvent = Omit<TicketEvent, 'id' | 'createdAt'>;
+
+/**
+ * Fields an admin may change through PUT.
+ * Seats are deliberately excluded: they change only through bookings and add-seats.
+ */
+export type EventPatch = Partial<Omit<NewEvent, 'seatsAvailable'>>;
