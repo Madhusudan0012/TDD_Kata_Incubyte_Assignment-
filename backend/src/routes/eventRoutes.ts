@@ -25,7 +25,7 @@ export function eventRoutes(events: EventService, bookings: BookingService, auth
     res.status(201).json({ booking });
   });
 
-  // Admin only: manage events.
+  // Admin only: manage events and seats.
   router.post('/', requireRole('admin'), async (req, res) => {
     const event = await events.createEvent(req.body);
     res.status(201).json({ event });
@@ -39,6 +39,11 @@ export function eventRoutes(events: EventService, bookings: BookingService, auth
   router.delete('/:id', requireRole('admin'), async (req, res) => {
     await events.deleteEvent(String(req.params.id));
     res.status(204).send();
+  });
+
+  router.post('/:id/add-seats', requireRole('admin'), async (req, res) => {
+    const event = await events.addSeats(String(req.params.id), req.body);
+    res.json({ event });
   });
 
   return router;

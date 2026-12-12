@@ -29,6 +29,14 @@ export class EventRepository {
     return doc ? toEvent(doc) : undefined;
   }
 
+  /** Several events in one query (used to show event details next to bookings). */
+  async findByIds(ids: string[]): Promise<TicketEvent[]> {
+    const objectIds = ids.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
+    if (objectIds.length === 0) return [];
+    const docs = await EventModel.find({ _id: { $in: objectIds } });
+    return docs.map((doc) => toEvent(doc));
+  }
+
   async findByCode(eventCode: string): Promise<TicketEvent | undefined> {
     const doc = await EventModel.findOne({ eventCode });
     return doc ? toEvent(doc) : undefined;
@@ -96,9 +104,23 @@ export class EventRepository {
     return doc ? toEvent(doc) : undefined;
   }
 
-  /** Gives seats back (used when a booking could not be saved, and later for cancellations). */
+  /** Gives seats back (used for cancellations, and when a booking could not be saved). */
   async releaseSeats(id: string, tickets: number): Promise<void> {
     if (!Types.ObjectId.isValid(id)) return;
     await EventModel.updateOne({ _id: new Types.ObjectId(id) }, { $inc: { seatsAvailable: tickets } });
+  }
+
+  /**
+   * Adds seats with an atomic increment, so simultaneous requests add up correctly.
+   * Returns the updated event, or undefined if it does not exist.
+   */
+  async addSeats(id: string, seats: number): Promise<TicketEvent | undefined> {
+    if (!Types.ObjectId.isValid(id)) return undefined;
+    const doc = await EventModel.findOneAndUpdate(
+      { _id: new Types.ObjectId(id) },
+      { $inc: { seatsAvailable: seats } },
+      { returnDocument: 'after' },
+    );
+    return doc ? toEvent(doc) : undefined;
   }
 }

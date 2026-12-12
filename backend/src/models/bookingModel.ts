@@ -9,6 +9,7 @@ export interface BookingDoc {
   totalPrice: number;
   status: BookingStatus;
   bookedAt: Date;
+  cancelledAt?: Date;
 }
 
 const bookingSchema = new Schema<BookingDoc>(
@@ -20,6 +21,7 @@ const bookingSchema = new Schema<BookingDoc>(
     totalPrice: { type: Number, required: true, min: 0 },
     status: { type: String, enum: ['confirmed', 'cancelled'], default: 'confirmed', required: true },
     bookedAt: { type: Date, required: true },
+    cancelledAt: { type: Date },
   },
   { timestamps: true },
 );

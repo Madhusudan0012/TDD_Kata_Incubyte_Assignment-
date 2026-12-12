@@ -1,4 +1,5 @@
 import { AppError } from '../errors';
+import { BookingRepository } from '../repositories/bookingRepository';
 import { EventRepository } from '../repositories/eventRepository';
 import { TicketEvent } from '../types';
 import { isDuplicateKeyError } from '../utils/mongoErrors';
@@ -7,6 +8,7 @@ import {
   validateNewEvent,
   validateSearchQuery,
 } from '../validators/eventValidator';
+import { validateAddSeatsRequest } from '../validators/seatsValidator';
 
 const duplicateCode = (eventCode: string) => new AppError(409, `Event code ${eventCode} already exists`);
 const eventNotFound = () => new AppError(404, 'Event not found');
@@ -16,6 +18,7 @@ export class EventService {
   /** `now` is injectable so time-dependent rules can be tested without waiting. */
   constructor(
     private readonly events: EventRepository,
+    private readonly bookings: BookingRepository,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -75,9 +78,30 @@ export class EventService {
     return updated;
   }
 
+  /**
+   * Deletes an event. An upcoming event that still has confirmed bookings cannot be deleted,
+   * because customers hold tickets for it. Once an event has started, or all its bookings
+   * are cancelled, it can be removed.
+   */
   async deleteEvent(id: string): Promise<void> {
+    const event = await this.events.findById(id);
+    if (!event) throw eventNotFound();
+
+    const hasStarted = event.date.getTime() <= this.now().getTime();
+    if (!hasStarted && (await this.bookings.hasConfirmedBookings(event.id))) {
+      throw new AppError(409, 'Cannot delete an event that has confirmed bookings');
+    }
+
     const deleted = await this.events.delete(id);
     if (!deleted) throw eventNotFound();
+  }
+
+  /** Adds seats to an event (admin only). Seats are added atomically. */
+  async addSeats(id: string, input: unknown): Promise<TicketEvent> {
+    const { seats } = validateAddSeatsRequest(input);
+    const updated = await this.events.addSeats(id, seats);
+    if (!updated) throw eventNotFound();
+    return updated;
   }
 
   private assertInFuture(date: Date): void {

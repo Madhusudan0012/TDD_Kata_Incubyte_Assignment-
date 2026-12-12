@@ -39,7 +39,7 @@ export type NewEvent = Omit<TicketEvent, 'id' | 'createdAt'>;
 
 /**
  * Fields an admin may change through PUT.
- * Seats are deliberately excluded: they change only through bookings and add-seats.
+ * Seats are deliberately excluded: they change only through bookings, cancellations and add-seats.
  */
 export type EventPatch = Partial<Omit<NewEvent, 'seatsAvailable'>>;
 
@@ -66,7 +66,27 @@ export interface Booking {
   totalPrice: number;
   status: BookingStatus;
   bookedAt: Date;
+  /** Set when the booking is cancelled. */
+  cancelledAt?: Date;
 }
 
 /** Everything needed to record a new (confirmed) booking. */
-export type NewBooking = Omit<Booking, 'id' | 'status'>;
+export type NewBooking = Omit<Booking, 'id' | 'status' | 'cancelledAt'>;
+
+/** The few event fields shown next to a booking. */
+export interface EventSummary {
+  id: string;
+  eventCode: string;
+  name: string;
+  venue: string;
+  category: string;
+  date: Date;
+}
+
+/** A booking as shown on the "My Bookings" page. */
+export interface MyBooking extends Booking {
+  /** True only for a confirmed booking whose event has not started. */
+  canCancel: boolean;
+  /** Null if the event no longer exists. */
+  event: EventSummary | null;
+}
