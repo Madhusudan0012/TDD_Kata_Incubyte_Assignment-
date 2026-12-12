@@ -1,5 +1,6 @@
 import os from 'os';
 import mongoose from 'mongoose';
+import { BookingModel } from './models/bookingModel';
 import { EventModel } from './models/eventModel';
 import { UserModel } from './models/userModel';
 
@@ -10,7 +11,7 @@ const connectOptions = { runtimeAdapters: { os } } as unknown as mongoose.Connec
 export async function connectDb(uri: string): Promise<void> {
   await mongoose.connect(uri, connectOptions);
   // Make sure indexes (e.g. unique email, unique event code) exist before serving requests.
-  await Promise.all([UserModel.init(), EventModel.init()]);
+  await Promise.all([UserModel.init(), EventModel.init(), BookingModel.init()]);
 }
 
 export async function disconnectDb(): Promise<void> {

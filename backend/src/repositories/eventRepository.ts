@@ -78,4 +78,27 @@ export class EventRepository {
     const doc = await EventModel.findByIdAndDelete(id);
     return doc !== null;
   }
+
+  /**
+   * Takes `tickets` seats off an event in ONE atomic database operation.
+   * The filter only matches if the event has not started and still has enough seats,
+   * so two simultaneous requests can never both take the last seats (no read-then-write gap).
+   * Returns the event as it is after the change (including the price at this moment),
+   * or undefined if the event is missing, started, or short of seats.
+   */
+  async reserveSeats(id: string, tickets: number, now: Date): Promise<TicketEvent | undefined> {
+    if (!Types.ObjectId.isValid(id)) return undefined;
+    const doc = await EventModel.findOneAndUpdate(
+      { _id: new Types.ObjectId(id), date: { $gt: now }, seatsAvailable: { $gte: tickets } },
+      { $inc: { seatsAvailable: -tickets } },
+      { returnDocument: 'after' },
+    );
+    return doc ? toEvent(doc) : undefined;
+  }
+
+  /** Gives seats back (used when a booking could not be saved, and later for cancellations). */
+  async releaseSeats(id: string, tickets: number): Promise<void> {
+    if (!Types.ObjectId.isValid(id)) return;
+    await EventModel.updateOne({ _id: new Types.ObjectId(id) }, { $inc: { seatsAvailable: tickets } });
+  }
 }

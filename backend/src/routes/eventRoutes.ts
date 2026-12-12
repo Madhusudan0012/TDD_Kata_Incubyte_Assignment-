@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../middleware/auth';
 import { AuthService } from '../services/authService';
+import { BookingService } from '../services/bookingService';
 import { EventService } from '../services/eventService';
 
-export function eventRoutes(events: EventService, auth: AuthService): Router {
+export function eventRoutes(events: EventService, bookings: BookingService, auth: AuthService): Router {
   const router = Router();
 
   // Every events endpoint requires a logged-in user.
@@ -16,6 +17,12 @@ export function eventRoutes(events: EventService, auth: AuthService): Router {
 
   router.get('/search', async (req, res) => {
     res.json({ events: await events.searchUpcoming(req.query) });
+  });
+
+  // Any logged-in user: book tickets, e.g. { "tickets": 2 }.
+  router.post('/:id/book', async (req, res) => {
+    const booking = await bookings.bookTickets(req.user!.userId, String(req.params.id), req.body);
+    res.status(201).json({ booking });
   });
 
   // Admin only: manage events.

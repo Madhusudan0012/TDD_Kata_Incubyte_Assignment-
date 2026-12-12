@@ -53,3 +53,20 @@ export interface EventSearchFilter {
   minPrice?: number; // inclusive
   maxPrice?: number; // inclusive
 }
+
+export type BookingStatus = 'confirmed' | 'cancelled';
+
+export interface Booking {
+  id: string;
+  userId: string;
+  eventId: string;
+  tickets: number;
+  /** Ticket price at the moment of booking. Later price changes never affect it. */
+  pricePerTicket: number;
+  totalPrice: number;
+  status: BookingStatus;
+  bookedAt: Date;
+}
+
+/** Everything needed to record a new (confirmed) booking. */
+export type NewBooking = Omit<Booking, 'id' | 'status'>;
