@@ -5,11 +5,10 @@ import { Config } from '../config';
 import { AppError } from '../errors';
 import { UserRepository } from '../repositories/userRepository';
 import { PublicUser, Role, TokenPayload, User } from '../types';
+import { isDuplicateKeyError } from '../utils/mongoErrors';
 import { validateLogin, validateRegistration } from '../validators/authValidator';
 
 type AuthConfig = Pick<Config, 'jwtSecret' | 'jwtExpiresIn' | 'bcryptRounds'>;
-
-const MONGO_DUPLICATE_KEY = 11000;
 
 const toPublicUser = (u: User): PublicUser => ({
   id: u.id,
@@ -37,9 +36,9 @@ export class AuthService {
       // Role is always 'user' here. Admins are created only by the seed script.
       const user = await this.users.create({ name, email, passwordHash, role: 'user' });
       return toPublicUser(user);
-    } catch (err: any) {
+    } catch (err) {
       // Two simultaneous registrations can both pass the check above; the unique index catches the loser.
-      if (err?.code === MONGO_DUPLICATE_KEY) {
+      if (isDuplicateKeyError(err)) {
         throw new AppError(409, 'Email is already registered');
       }
       throw err;
