@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import request from 'supertest';
+import type { Express } from 'express';
 import { createApp } from '../src/app';
 import { Config } from '../src/config';
 import { connectDb, disconnectDb } from '../src/db';
@@ -55,3 +57,35 @@ export async function insertAdmin(email = 'admin@example.com', password = 'Admin
   });
   return { email, password };
 }
+
+/** Creates an admin, logs in, and returns a JWT. */
+export async function adminToken(app: Express): Promise<string> {
+  const admin = await insertAdmin();
+  const res = await request(app).post('/api/auth/login').send(admin);
+  return res.body.token as string;
+}
+
+/** Registers a normal user, logs in, and returns a JWT. */
+export async function userToken(app: Express): Promise<string> {
+  await request(app).post('/api/auth/register').send(validUser);
+  const res = await request(app)
+    .post('/api/auth/login')
+    .send({ email: validUser.email, password: validUser.password });
+  return res.body.token as string;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const futureDate = (days = 30): string => new Date(Date.now() + days * DAY_MS).toISOString();
+export const pastDate = (days = 30): string => new Date(Date.now() - days * DAY_MS).toISOString();
+
+/** A valid event payload. Returns a fresh object each call so tests can't affect each other. */
+export const validEvent = () => ({
+  eventCode: 'CONC-001',
+  name: 'Rock Night',
+  venue: 'City Arena',
+  category: 'concert',
+  date: futureDate(),
+  price: 499,
+  seatsAvailable: 100,
+});
