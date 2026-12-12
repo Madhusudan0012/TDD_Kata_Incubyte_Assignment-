@@ -1,6 +1,6 @@
 import { HydratedDocument, Types } from 'mongoose';
 import { EventDoc, EventModel } from '../models/eventModel';
-import { EventPatch, NewEvent, TicketEvent } from '../types';
+import { EventPatch, EventSearchFilter, NewEvent, TicketEvent } from '../types';
 
 const toEvent = (doc: HydratedDocument<EventDoc>): TicketEvent => ({
   id: doc.id,
@@ -13,6 +13,9 @@ const toEvent = (doc: HydratedDocument<EventDoc>): TicketEvent => ({
   seatsAvailable: doc.seatsAvailable,
   createdAt: doc.createdAt,
 });
+
+/** Makes user text safe to use inside a regular expression, so "c++" matches literally. */
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** All database access for events lives here, so services never touch Mongoose directly. */
 export class EventRepository {
@@ -31,13 +34,40 @@ export class EventRepository {
     return doc ? toEvent(doc) : undefined;
   }
 
+  /**
+   * Events that have not started yet (date after `now`), soonest first, narrowed by any filters.
+   * Past events are never returned, whatever the date filters say.
+   */
+  async findUpcoming(now: Date, filter: EventSearchFilter = {}): Promise<TicketEvent[]> {
+    const query: Record<string, any> = {};
+
+    const dateRange: Record<string, Date> = { $gt: now };
+    if (filter.dateFrom) dateRange.$gte = filter.dateFrom;
+    if (filter.dateTo) dateRange.$lte = filter.dateTo;
+    query.date = dateRange;
+
+    if (filter.name) query.name = { $regex: escapeRegex(filter.name), $options: 'i' };
+    if (filter.venue) query.venue = { $regex: escapeRegex(filter.venue), $options: 'i' };
+    if (filter.category) query.category = filter.category;
+
+    if (filter.minPrice !== undefined || filter.maxPrice !== undefined) {
+      const priceRange: Record<string, number> = {};
+      if (filter.minPrice !== undefined) priceRange.$gte = filter.minPrice;
+      if (filter.maxPrice !== undefined) priceRange.$lte = filter.maxPrice;
+      query.price = priceRange;
+    }
+
+    const docs = await EventModel.find(query).sort({ date: 1, _id: 1 });
+    return docs.map((doc) => toEvent(doc));
+  }
+
   /** Applies the patch and returns the updated event, or undefined if it no longer exists. */
   async update(id: string, patch: EventPatch): Promise<TicketEvent | undefined> {
     if (!Types.ObjectId.isValid(id)) return undefined;
     const doc = await EventModel.findByIdAndUpdate(
       id,
       { $set: patch },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     return doc ? toEvent(doc) : undefined;
   }

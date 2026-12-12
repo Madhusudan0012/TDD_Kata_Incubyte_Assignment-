@@ -2,18 +2,33 @@ import { AppError } from '../errors';
 import { EventRepository } from '../repositories/eventRepository';
 import { TicketEvent } from '../types';
 import { isDuplicateKeyError } from '../utils/mongoErrors';
-import { validateEventUpdate, validateNewEvent } from '../validators/eventValidator';
+import {
+  validateEventUpdate,
+  validateNewEvent,
+  validateSearchQuery,
+} from '../validators/eventValidator';
 
 const duplicateCode = (eventCode: string) => new AppError(409, `Event code ${eventCode} already exists`);
 const eventNotFound = () => new AppError(404, 'Event not found');
 
-/** Business rules for managing events (admin operations). */
+/** Business rules for events: admin management, plus listing and searching for everyone. */
 export class EventService {
   /** `now` is injectable so time-dependent rules can be tested without waiting. */
   constructor(
     private readonly events: EventRepository,
     private readonly now: () => Date = () => new Date(),
   ) {}
+
+  /** All events that have not started yet, soonest first. */
+  async listUpcoming(): Promise<TicketEvent[]> {
+    return this.events.findUpcoming(this.now());
+  }
+
+  /** Upcoming events narrowed by the query-string filters. */
+  async searchUpcoming(query: unknown): Promise<TicketEvent[]> {
+    const filter = validateSearchQuery(query);
+    return this.events.findUpcoming(this.now(), filter);
+  }
 
   async createEvent(input: unknown): Promise<TicketEvent> {
     const data = validateNewEvent(input);

@@ -42,3 +42,14 @@ export type NewEvent = Omit<TicketEvent, 'id' | 'createdAt'>;
  * Seats are deliberately excluded: they change only through bookings and add-seats.
  */
 export type EventPatch = Partial<Omit<NewEvent, 'seatsAvailable'>>;
+
+/** Optional filters for searching upcoming events. Every provided filter must match (AND). */
+export interface EventSearchFilter {
+  name?: string; // partial match, case-insensitive
+  venue?: string; // partial match, case-insensitive
+  category?: string; // whole-value match (stored lower-case)
+  dateFrom?: Date; // inclusive
+  dateTo?: Date; // inclusive
+  minPrice?: number; // inclusive
+  maxPrice?: number; // inclusive
+}
