@@ -38,6 +38,21 @@ export function dateBadge(iso) {
 
 export const hasStarted = (iso) => new Date(iso).getTime() <= Date.now();
 
+const DAY_MS = 86_400_000;
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/** A friendly countdown: "Today", "Tomorrow", "In 5 days", "In 3 weeks", "In 2 months". */
+export function startsIn(iso) {
+  const start = new Date(iso);
+  if (start.getTime() <= Date.now()) return 'Started';
+  const days = Math.round((startOfDay(start) - startOfDay(new Date())) / DAY_MS);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days < 14) return `In ${days} days`;
+  if (days < 60) return `In ${Math.round(days / 7)} weeks`;
+  return `In ${Math.round(days / 30)} months`;
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 
 /** ISO string -> value for <input type="datetime-local"> (local time, minutes precision). */

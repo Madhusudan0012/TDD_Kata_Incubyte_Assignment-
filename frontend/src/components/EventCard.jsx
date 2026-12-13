@@ -1,4 +1,12 @@
-import { calculateTotal, categoryMeta, dateBadge, formatDateTime, formatPrice, hasStarted } from '../utils/format.js';
+import {
+  calculateTotal,
+  categoryMeta,
+  dateBadge,
+  formatDateTime,
+  formatPrice,
+  hasStarted,
+  startsIn,
+} from '../utils/format.js';
 import Button from './Button.jsx';
 
 function SeatsBadge({ started, soldOut, seats }) {
@@ -46,9 +54,12 @@ export default function EventCard({ event, onBook }) {
           </div>
           <div className="flex items-center gap-2">
             <dt className="sr-only">Date and time</dt>
-            <dd className="flex items-center gap-2">
+            <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span aria-hidden="true">🕒</span>
               {formatDateTime(event.date)}
+              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                {startsIn(event.date)}
+              </span>
             </dd>
           </div>
         </dl>

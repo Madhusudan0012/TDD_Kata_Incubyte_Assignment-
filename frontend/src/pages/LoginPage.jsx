@@ -12,6 +12,13 @@ const TABS = [
   { id: 'admin', label: 'Admin login' },
 ];
 
+// Created by "npm run seed:demo" in the backend. Shown only while developing (npm run dev).
+const DEMO_PASSWORD = 'Demo@12345';
+const DEMO_USERS = ['asha', 'ravi', 'meera', 'kabir', 'zoya'].map((key) => ({
+  name: key.charAt(0).toUpperCase() + key.slice(1),
+  email: `demo.${key}@demo.eventful.test`,
+}));
+
 export default function LoginPage() {
   const { login } = useAuth();
   const toast = useToast();
@@ -24,6 +31,13 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   const isAdminTab = role === 'admin';
+
+  function fillDemo(user) {
+    setRole('user');
+    setEmail(user.email);
+    setPassword(DEMO_PASSWORD);
+    setError('');
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -130,6 +144,29 @@ export default function LoginPage() {
           </p>
         )}
       </form>
+
+      {import.meta.env.DEV && (
+        <div className="mt-6 rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/60 p-4 text-sm">
+          <p className="font-semibold text-indigo-900">
+            Demo accounts <span className="font-normal text-indigo-700">(development only)</span>
+          </p>
+          <p className="mt-1 text-indigo-800/80">
+            Available after running <code className="rounded bg-white px-1">npm run seed:demo</code> in the backend.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {DEMO_USERS.map((user) => (
+              <button
+                key={user.email}
+                type="button"
+                onClick={() => fillDemo(user)}
+                className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-100"
+              >
+                {user.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </AuthShell>
   );
 }

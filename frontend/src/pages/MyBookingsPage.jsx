@@ -14,6 +14,15 @@ const TABS = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
+function Stat({ label, value }) {
+  return (
+    <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className="mt-1 text-2xl font-extrabold text-slate-900">{value}</p>
+    </div>
+  );
+}
+
 function StatusBadge({ status }) {
   return status === 'cancelled' ? (
     <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">Cancelled</span>
@@ -133,6 +142,16 @@ export default function MyBookingsPage() {
     };
   }, [bookings]);
 
+  const summary = useMemo(() => {
+    const list = bookings ?? [];
+    const upcoming = list.filter((b) => b.status === 'confirmed' && b.event && !hasStarted(b.event.date));
+    return {
+      upcoming: upcoming.length,
+      tickets: upcoming.reduce((sum, b) => sum + b.tickets, 0),
+      spent: list.filter((b) => b.status === 'confirmed').reduce((sum, b) => sum + b.totalPrice, 0),
+    };
+  }, [bookings]);
+
   const visible = useMemo(
     () => (bookings ?? []).filter((booking) => tab === 'all' || booking.status === tab),
     [bookings, tab],
@@ -162,6 +181,14 @@ export default function MyBookingsPage() {
       </header>
 
       <ErrorBanner message={error} onRetry={load} />
+
+      {bookings !== null && bookings.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Stat label="Upcoming bookings" value={summary.upcoming} />
+          <Stat label="Tickets you hold" value={summary.tickets} />
+          <Stat label="Total spent" value={formatPrice(summary.spent)} />
+        </div>
+      )}
 
       <div role="tablist" aria-label="Filter bookings" className="inline-flex rounded-xl bg-slate-100 p-1">
         {TABS.map((item) => (
